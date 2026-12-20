@@ -1,59 +1,74 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# SkinFlow (facesys)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+SkinFlow is a multi-tenant SaaS for aesthetic clinics, built with Laravel 12. It centralizes the clinic's day-to-day operation — patients, treatment sessions, scheduling, clinical documentation and subscription billing — in a single system, replacing spreadsheets and paper records.
 
-## About Laravel
+The product was designed around the workflow of facial aesthetics professionals (botulinum toxin, fillers and related procedures), where each session needs precise records of what was applied, where, and how much, plus signed clinical documents for legal safety.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## What it does
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **Patient records** — full patient registry with treatment history per patient.
+- **Treatment sessions with an interactive facial map** — an SVG-based facial map (Alpine.js) where the professional clicks to mark application points; the system auto-detects the anatomical region (frontalis, procerus, corrugators, orbicularis oculi/oris, masseters, mentalis) and records units applied and notes per point.
+- **Clinical photos** — before/after photo storage attached to treatment sessions.
+- **Prescriptions** — structured prescriptions with items, issue workflow and PDF generation (DomPDF).
+- **Contracts and electronic signatures** — contract templates with a template parser, contracts generated per session, and a signature flow for both patient and professional: the patient signs through a tokenized public link, the signature image, signer document, IP address and timestamp are stored, a signature hash is generated from the document hash, and anyone can verify a document's authenticity through a public verification page by hash.
+- **Scheduling** — appointment calendar with availability checking, confirm/cancel/no-show states and notifications (created, confirmed, rescheduled, cancelled).
+- **Procedures catalog** — per-clinic catalog of procedures linked to sessions and appointments.
+- **Multi-tenancy** — each clinic (empresa) is a tenant; a global Eloquent scope plus tenant-context middleware isolate every tenant's data, and policies authorize access per resource.
+- **Subscription billing** — plans with feature flags and usage limits enforced by middleware, checkout with Pix (QR code and copy-and-paste) and credit card through the Asaas payment gateway behind a gateway interface (with a manual gateway fallback), webhook handling with signature verification, invoices and payments.
+- **Audit trail** — activity log (Spatie) with an admin viewer, plus role-based access (including forced password change for provisioned accounts).
+- **Marketing site** — public landing pages (plans, contact, demo, terms, privacy) served by the same application.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Tech stack
 
-## Learning Laravel
+- **Backend:** PHP 8.2+, Laravel 12, Laravel Breeze (auth), Spatie Activitylog, DomPDF
+- **Frontend:** Blade, Tailwind CSS, Alpine.js, Vite
+- **Database:** SQLite by default (`.env.example`), migrations for all domain tables; queue, cache and sessions on the database driver
+- **Payments:** Asaas API v3 (Pix and credit card), sandbox mode supported
+- **Tests:** PHPUnit (auth and profile feature tests from Breeze)
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Architecture
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+The codebase follows a layered Laravel structure:
 
-## Laravel Sponsors
+- `app/Http/Controllers` — thin controllers per resource (patients, sessions, appointments, prescriptions, contracts, signatures, billing, admin)
+- `app/Services` — business logic (scheduling availability, signature registration, contract generation, template parsing, payment/subscription handling, tenant context)
+- `app/Contracts/PaymentGatewayInterface.php` with `AsaasGateway` and `ManualGateway` implementations
+- `app/Models` — 20 domain models (Patient, TreatmentSession, ApplicationPoint, Agendamento, Prescricao, Contrato, Assinatura, Empresa, Plano, Subscription, Invoice, Payment, …)
+- `app/Scopes/EmpresaScope.php` + `app/Traits/BelongsToEmpresa.php` — automatic tenant isolation
+- `app/Policies` — per-resource authorization
+- `app/Http/Middleware` — subscription status, plan limits, plan modules, feature flags, tenant context, forced password change
+- `resources/js/components/facial-map.js` — the interactive facial map component
+- `database/` — 28 migrations, factories for every domain model, seeders for plans/billing
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+A `DEPLOY.md` in the repository documents the production deployment procedure.
 
-### Premium Partners
+## Running locally
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+Requirements: PHP 8.2+, Composer, Node.js.
 
-## Contributing
+```bash
+git clone https://github.com/franciscomduarte/facesys.git
+cd facesys
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+npm install
+npm run build
+php artisan serve
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+For billing, set `BILLING_GATEWAY`, `ASAAS_API_KEY`, `ASAAS_WEBHOOK_TOKEN` and `ASAAS_SANDBOX` in `.env` (the default `manual` gateway runs without an external account). Run the test suite with `php artisan test`.
 
-## Code of Conduct
+## Status and next steps
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+The system is functional end to end — clinic onboarding, patient/session records, facial mapping, signed documents, scheduling and paid subscriptions — and is under active development. Planned next steps:
 
-## Security Vulnerabilities
+- Expand automated test coverage beyond auth/profile into the clinical and billing domains
+- Patient-facing appointment reminders (e-mail/WhatsApp)
+- Reporting dashboards for clinic indicators
+- Hardening of tenant onboarding and plan-limit enforcement
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Author
 
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Built by Francisco Carlos Molina Duarte Junior. The interface and domain language are Brazilian Portuguese, as the product targets aesthetic clinics in Brazil (Pix payments, CPF-based signer identification).
